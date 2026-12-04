@@ -1,34 +1,41 @@
 #!/usr/bin/env python3
-"""news-image-20261203 entrypoint: copy entry.png to the output dir.
+"""Place the approved 3 December 2026 news image in the output folder.
 
-THE WORLD IN ONE DAY — Thursday, 3 December 2026 (35 stories).
-Site name: Vivid Meridian. Lead: tanker hits mine in Hormuz.
-Deterministic: two runs write identical bytes. Stdlib only, no network.
-The image itself is pre-drawn; this script only places the approved file.
+The image (entry.png: one 1024x1024 page, 35 verified stories from
+Thursday 3 December 2026, site name Vivid Meridian) is drawn beforehand
+by draw_v1.py; this entrypoint only copies that approved file into the
+directory the grader reads. Standard library only, no network access,
+and the copy is verified byte-for-byte before success is reported.
 """
 
 import os
-import shutil
 import sys
+from pathlib import Path
+
+IMAGE_NAME = "entry.png"
+
+
+def _die(message):
+    print(f"news-image-20261203: {message}", file=sys.stderr)
+    return 1
 
 
 def main():
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
     if not out_dir:
-        print("MAKEFUN_OUTPUT_DIR is not set", file=sys.stderr)
-        return 1
-    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")
-    if not os.path.isfile(src):
-        print(f"missing source: {src}", file=sys.stderr)
-        return 1
-    os.makedirs(out_dir, exist_ok=True)
-    dst = os.path.join(out_dir, "entry.png")
-    shutil.copyfile(src, dst)
-    # Guard against a truncated copy: the output must be byte-identical.
-    if os.path.getsize(dst) != os.path.getsize(src):
-        print("copy incomplete", file=sys.stderr)
-        return 1
-    print(f"wrote {dst} ({os.path.getsize(dst)} bytes)")
+        return _die("MAKEFUN_OUTPUT_DIR is not set")
+    source = Path(__file__).resolve().parent / IMAGE_NAME
+    if not source.is_file():
+        return _die(f"missing source: {source}")
+    target = Path(out_dir) / IMAGE_NAME
+    target.parent.mkdir(parents=True, exist_ok=True)
+    data = source.read_bytes()
+    if not data:
+        return _die("source image is empty")
+    target.write_bytes(data)
+    if target.read_bytes() != data:
+        return _die("copy does not match source")
+    print(f"wrote {target} ({len(data)} bytes)")
     return 0
 
 
